@@ -1,0 +1,150 @@
+{
+  "info": {
+    "name": "VyshBuild",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "submission_id",
+      "value": ""
+    },
+    {
+      "key": "artifact_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/health"
+      }
+    },
+    {
+      "name": "Submit nonempty file",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"student\": \"Alice\", \"assignment_id\": \"hw-3\", \"filename\": \"main.cpp\", \"content_base64\": \"aW50IG1haW4oKSB7fQ==\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Created\", () => pm.response.to.have.status(201));",
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set(\"submission_id\", data.submission.submission_id);",
+              "pm.collectionVariables.set(\"artifact_id\", data.submission.artifact_id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit empty file",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"student\": \"Bob\", \"assignment_id\": \"hw-3\", \"filename\": \"empty.cpp\", \"content_base64\": \"\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Submission",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/submissions/{{submission_id}}"
+      }
+    },
+    {
+      "name": "Artifact",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/artifacts/{{artifact_id}}"
+      }
+    },
+    {
+      "name": "Report",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reports/{{submission_id}}"
+      }
+    },
+    {
+      "name": "Assignment summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/assignments/hw-3/reports"
+      }
+    },
+    {
+      "name": "Retry analysis",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/submissions/{{submission_id}}/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/"
+      }
+    }
+  ]
+}

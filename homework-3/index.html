@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VyshBuild</title>
+  <style>
+    body {
+      font: 16px system-ui;
+      background: #f2f5fa;
+      color: #17233a;
+      max-width: 1000px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    section {
+      background: white;
+      border: 1px solid #dce2ed;
+      border-radius: 12px;
+      padding: 24px;
+      margin: 20px 0;
+    }
+    input,
+    button {
+      font: inherit;
+      padding: 10px;
+      margin: 5px;
+      border: 1px solid #b6c2d5;
+      border-radius: 6px;
+    }
+    button {
+      background: #234bd8;
+      color: white;
+      cursor: pointer;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 12px;
+      border-bottom: 1px solid #ddd;
+    }
+    .passed {
+      color: #087d41;
+    }
+    .failed,
+    .analysis_error {
+      color: #b52424;
+    }
+    .pending {
+      color: #946400;
+    }
+    label {
+      display: block;
+    }
+  </style>
+  <h1>VyshBuild</h1>
+  <p>Homework submission checker. Files are checked heuristically, not compiled.</p>
+  <section>
+    <h2>Submit homework</h2>
+    <form id="upload">
+      <label>Student <input id="student" required maxlength="200" /></label
+      ><label>Assignment <input id="assignment" value="hw-3" required pattern="[a-zA-Z0-9_-]{1,80}" /></label
+      ><label>Source file (up to 1 MB) <input id="file" type="file" required /></label><button>Upload and check</button>
+    </form>
+    <pre id="result" role="status"></pre>
+  </section>
+  <section>
+    <h2>Assignment reports</h2>
+    <form id="search">
+      <input id="query" value="hw-3" aria-label="Assignment ID" required pattern="[a-zA-Z0-9_-]{1,80}" /><button>Refresh</button>
+    </form>
+    <p id="summary" role="status"></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Status</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <script>
+    async function api(path, body) {
+      const options = {};
+      if (body !== undefined) {
+        options.method = "POST";
+        options.headers = { "Content-Type": "application/json" };
+        options.body = JSON.stringify(body);
+      }
+      const response = await fetch(path, options);
+      const data = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(data, null, 2));
+      return data;
+    }
+    document.querySelector("#upload").onsubmit = async (e) => {
+      e.preventDefault();
+      const button = e.target.querySelector("button");
+      button.disabled = true;
+      const result = document.querySelector("#result");
+      result.textContent = "Checking...";
+      try {
+        const file = document.querySelector("#file").files[0];
+        if (file.size > 1000000) throw new Error("File exceeds 1 MB");
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        const data = await api("/submissions", {
+          student: document.querySelector("#student").value,
+          assignment_id: document.querySelector("#assignment").value,
+          filename: file.name,
+          content_base64: btoa(binary),
+        });
+        result.textContent = JSON.stringify(data, null, 2);
+      } catch (error) {
+        result.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
+    document.querySelector("#search").onsubmit = async (e) => {
+      e.preventDefault();
+      const rows = document.querySelector("#rows");
+      rows.replaceChildren();
+      const summary = document.querySelector("#summary");
+      summary.textContent = "Loading...";
+      try {
+        const data = await api("/assignments/" + encodeURIComponent(document.querySelector("#query").value) + "/reports");
+        summary.textContent = `Total: ${data.total} | Passed: ${data.passed} | Failed: ${data.failed} | Unresolved: ${data.unresolved}`;
+        for (const item of data.items) {
+          const tr = document.createElement("tr");
+          const status = item.report?.status || item.submission.status;
+          for (const value of [item.submission.student, status, item.report?.details || "No report. Retry using the API."]) {
+            const td = document.createElement("td");
+            td.textContent = value;
+            tr.append(td);
+          }
+          tr.children[1].className = status;
+          rows.append(tr);
+        }
+      } catch (error) {
+        summary.textContent = error.message;
+      }
+    };
+  </script>
+</html>
